@@ -342,8 +342,8 @@ export function initAnimations(): () => void {
       particles = [];
       colorBuckets = colors.map(() => []);
 
-      // Cap DPR at 2 to prevent 9x pixel fill cost on 3x mobile displays
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      // Use full Retina DPR (up to 3) so mobile particle text is razor-sharp
+      const dpr = Math.min(window.devicePixelRatio || 1, 3);
       width = window.innerWidth;
       height = window.innerHeight;
 
@@ -359,7 +359,7 @@ export function initAnimations(): () => void {
       mouse.radiusSq = mouse.radius * mouse.radius;
 
       const fontSize = isPortraitMode
-        ? Math.min((width - 150) / 5.5, 160)
+        ? Math.min((width - 56) / 5.6, 110)
         : Math.min(width * 0.09, 110);
 
       const offCanvas = document.createElement('canvas');
@@ -382,8 +382,8 @@ export function initAnimations(): () => void {
       }
 
       const data = offCtx.getImageData(0, 0, width, height).data;
-      // Adaptive step keeps particle count smooth (~1.5k-3k instead of 20k+)
-      const step = isPortraitMode ? 3 : 3;
+      // Dense 1px sampling on portrait mobile + crisp micro-particles for razor-sharp serif edges
+      const step = isPortraitMode ? 1 : 2;
 
       for (let y = 0; y < height; y += step) {
         for (let x = 0; x < width; x += step) {
@@ -395,7 +395,9 @@ export function initAnimations(): () => void {
               baseY: y,
               x: x + (Math.random() - 0.5) * 140,
               y: y + (Math.random() - 0.5) * 140,
-              size: Math.random() * (isPortraitMode ? 2.4 : 1.8) + (isPortraitMode ? 1.4 : 0.9),
+              size: isPortraitMode
+                ? Math.random() * 0.5 + 0.55
+                : Math.random() * 1.1 + 0.7,
               colorIndex,
               vx: 0,
               vy: 0,

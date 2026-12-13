@@ -1,41 +1,36 @@
 // ═══════════════════════════════════════════════════════
 // AntigravityLogo.module.scss
-// Physics-animated letter logo. Transform/color values
-// are computed per-frame and applied as inline styles
-// by the animation loop — only static structural classes
-// are defined here.
+// Royal Crest Image Logo (transparent gold extraction)
 // ═══════════════════════════════════════════════════════
 
-@use '../../styles/abstracts/colors' as c;
-@use '../../styles/abstracts/typography' as t;
-@use '../../styles/abstracts/spacing' as s;
-
-// ── Container ─────────────────────────────────────────────
 .container {
-  display: flex;
+  position: relative;
+  display: inline-flex;
   align-items: center;
+  justify-content: center;
   user-select: none;
   cursor: pointer;
-  padding: s.$space-16 0;
-  // perspective is applied inline (800px) — required for 3D
-}
+  padding: 2px 0;
+  transition: transform 0.28s ease, filter 0.28s ease;
 
-// ── Letter row ────────────────────────────────────────────
-.letterRow {
-  display: flex;
-  font-size: 1.125rem;
-  font-family: t.$ff-heading;
-  font-weight: t.$fw-bold;
-  text-transform: uppercase;
-  letter-spacing: 0.22em;
-  color: c.$white;
-
-  @media (min-width: 768px) {
-    font-size: 1.25rem;
+  &:hover {
+    transform: scale(1.05);
+    filter: drop-shadow(0 0 12px rgba(212, 175, 55, 0.5));
   }
 }
 
-// ── Visually hidden heading (a11y) ────────────────────────
+.crestImage {
+  width: clamp(112px, 28vw, 136px);
+  height: auto;
+  display: block;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.85));
+
+  @media (min-width: 768px) {
+    width: clamp(138px, 12.5vw, 178px);
+  }
+}
+
 .srOnly {
   position: absolute;
   width: 1px;

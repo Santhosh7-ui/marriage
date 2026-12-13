@@ -110,7 +110,7 @@ export default function Navigation({ title, viewMode, setViewMode, isGallery }: 
         {/* Mobile View — Hamburger & Brand */}
         <div className={styles.mobileRow}>
           <Link href="/" className={styles.mobileBrand}>
-            S &amp; A
+            <AntigravityLogo />
           </Link>
 
           <div className={styles.mobileActions}>

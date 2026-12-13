@@ -27,7 +27,7 @@
 
   @include m.tablet-up {
     height: 7rem;         // 112px — matches md:h-28
-    padding: 0 s.$space-64; // md:px-16
+    padding: 0 clamp(1.25rem, 3.5vw, 3.5rem);
   }
 }
 
@@ -37,6 +37,7 @@
   align-items: center;
   width: 100%;
   justify-content: space-between;
+  gap: clamp(1rem, 2vw, 2.25rem);
 
   @include m.tablet-up {
     display: flex;
@@ -47,20 +48,19 @@
 .nav {
   display: flex;
   align-items: center;
-  gap: 2.5rem;           // gap-10
-  font-size: 13px;
+  gap: clamp(1rem, 1.8vw, 2.5rem);
+  font-size: clamp(11px, 0.9vw, 13px);
   font-weight: t.$fw-semibold;
   text-transform: uppercase;
-  letter-spacing: 0.2em;
-
-  @include m.desktop {
-    gap: 3.5rem;         // lg:gap-14
-  }
+  letter-spacing: 0.14em;
+  flex-wrap: nowrap;
 }
 
 .navLink {
   color: rgba(255, 255, 255, 0.7);
   text-decoration: none;
+  white-space: nowrap;
+  flex-shrink: 0;
   transition: color a.$transition-normal a.$ease-smooth,
               text-shadow a.$transition-normal a.$ease-smooth;
 
@@ -77,14 +77,18 @@
 
 // ── Pill action button ────────────────────────────────────
 .pill {
-  display: inline-block;
-  padding: s.$space-14 s.$space-32;  // py-3.5 px-8
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px clamp(16px, 1.8vw, 28px);
   background: #ffffff;
   color: #000000;
   font-weight: t.$fw-bold;
-  font-size: 12px;
+  font-size: 11px;
   text-transform: uppercase;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.14em;
+  white-space: nowrap;
+  flex-shrink: 0;
   border-radius: r.$radius-full;
   border: none;
   cursor: pointer;
