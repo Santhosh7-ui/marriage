@@ -34,13 +34,15 @@ export default function CinematicIntro() {
     gsap.ticker.lagSmoothing(0);
 
     // Run custom animations
+    let cleanupAnimations: (() => void) | undefined;
     const ctx = gsap.context(() => {
       if (containerRef.current) {
-        initAnimations();
+        cleanupAnimations = initAnimations();
       }
     }, containerRef);
 
     return () => {
+      cleanupAnimations?.();
       gsap.ticker.remove(lenisUpdate); // ← prevents stacked ticker callbacks on re-mount
       lenis.destroy();
       ctx.revert();

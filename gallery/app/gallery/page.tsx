@@ -5,15 +5,21 @@ import CurvedFilmstrip from '@/app/components/gallery/CurvedFilmstrip';
 import GalleryPreview from '@/app/components/gallery/GalleryPreview';
 import CarouselView from '@/app/components/gallery/CarouselView';
 import Navigation from '@/app/components/Navigation';
+import { optimizePhotoForUpload } from '@/lib/imageOptimizer';
 import styles from './GalleryPage.module.scss';
 
 export default function GalleryPage() {
   const [photos, setPhotos] = useState<string[]>([]);
+  const [role, setRole] = useState<'guest' | 'admin'>('guest');
   const [selectedIndex, setSelectedIndex] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [viewMode, setViewMode] = useState<'curved' | 'carousel'>('curved');
   const [actionMessage, setActionMessage] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const isAdmin = role === 'admin';
 
   // ── Timer ref to avoid leaking setTimeout on unmount ──────────────────────
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -71,6 +77,61 @@ export default function GalleryPage() {
     }
   };
 
+  const handleDownloadPhoto = (key: string) => {
+    const link = document.createElement('a');
+    link.href = `/api/image?key=${encodeURIComponent(key)}&download=true`;
+    link.download = key.split('/').pop() || 'wedding-photo.jpg';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    showActionMessage('Downloading photo...');
+  };
+
+  const handleUploadPhotos = async (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    setUploading(true);
+    let uploadedCount = 0;
+    const newKeys: string[] = [];
+    const fileArray = Array.from(files);
+
+    try {
+      for (let i = 0; i < fileArray.length; i++) {
+        const rawFile = fileArray[i];
+        showActionMessage(`Optimizing & uploading ${i + 1} / ${fileArray.length}...`);
+
+        const formData = new FormData();
+        try {
+          const { mainFile, thumbFile } = await optimizePhotoForUpload(rawFile);
+          formData.append('file', mainFile);
+          formData.append('thumbnail', thumbFile);
+        } catch {
+          // Fallback to original file if browser cannot decode format
+          formData.append('file', rawFile);
+        }
+
+        const res = await fetch('/api/photos', { method: 'PUT', body: formData });
+        if (res.ok) {
+          const data = await res.json();
+          if (data.key) newKeys.push(data.key);
+          uploadedCount++;
+        }
+      }
+      if (uploadedCount > 0) {
+        setPhotos((prev) => [...newKeys, ...prev]);
+        setSelectedIndex(0);
+        showActionMessage(`Uploaded & optimized ${uploadedCount} photo${uploadedCount > 1 ? 's' : ''}!`);
+      } else {
+        alert('Failed to upload photo');
+      }
+    } catch (err) {
+      console.error(err);
+      alert('Failed to upload photo');
+    } finally {
+      setUploading(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  };
+
   // ── Data fetching ──────────────────────────────────────────────────────────
   useEffect(() => {
     async function fetchPhotos() {
@@ -79,6 +140,9 @@ export default function GalleryPage() {
         if (!res.ok) throw new Error(`Server error: ${res.status}`);
         const data = await res.json();
         setPhotos(data.photos || []);
+        if (data.role === 'admin' || data.role === 'guest') {
+          setRole(data.role);
+        }
       } catch (err) {
         console.error('Failed to load photos:', err);
         setError('Could not load photos. Please try refreshing the page.');
@@ -88,6 +152,24 @@ export default function GalleryPage() {
     }
     fetchPhotos();
   }, []);
+
+  // ── Preload adjacent full-res photos for instant navigation ────────────────
+  useEffect(() => {
+    if (photos.length === 0) return;
+    const offsets = [-1, 1, 2];
+    const preloaders: HTMLImageElement[] = [];
+    for (const offset of offsets) {
+      const idx = (selectedIndex + offset + photos.length) % photos.length;
+      if (idx === selectedIndex) continue;
+      const img = new window.Image();
+      img.decoding = 'async';
+      img.src = `/api/image?key=${encodeURIComponent(photos[idx])}`;
+      preloaders.push(img);
+    }
+    return () => {
+      preloaders.length = 0;
+    };
+  }, [photos, selectedIndex]);
 
   // ── Keyboard navigation ────────────────────────────────────────────────────
   useEffect(() => {
@@ -163,6 +245,41 @@ export default function GalleryPage() {
         setViewMode={(mode: string) => setViewMode(mode as 'carousel' | 'curved')}
       />
 
+      {/* Admin Upload Button */}
+      {isAdmin && (
+        <>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/*"
+            multiple
+            style={{ display: 'none' }}
+            onChange={(e) => handleUploadPhotos(e.target.files)}
+          />
+          <button
+            onClick={() => fileInputRef.current?.click()}
+            disabled={uploading}
+            style={{
+              position: 'fixed',
+              bottom: '24px',
+              right: '24px',
+              zIndex: 900,
+              padding: '12px 20px',
+              borderRadius: '999px',
+              background: 'linear-gradient(135deg, #e6c875, #d4af37)',
+              color: '#0b0b0d',
+              fontWeight: 600,
+              fontSize: '0.9rem',
+              border: 'none',
+              cursor: uploading ? 'wait' : 'pointer',
+              boxShadow: '0 8px 24px rgba(212, 175, 55, 0.35)',
+            }}
+          >
+            {uploading ? 'Uploading...' : '+ Add Photo'}
+          </button>
+        </>
+      )}
+
       {/* Main Content Area */}
       <div className={styles.content}>
         {viewMode === 'carousel' && (
@@ -170,8 +287,10 @@ export default function GalleryPage() {
             photos={photos}
             selectedIndex={selectedIndex}
             onSelect={setSelectedIndex}
-            onDelete={handleDeletePhoto}
-            onFavorite={handleFavoritePhoto}
+            isAdmin={isAdmin}
+            onDownload={handleDownloadPhoto}
+            onDelete={isAdmin ? handleDeletePhoto : undefined}
+            onFavorite={isAdmin ? handleFavoritePhoto : undefined}
           />
         )}
 
@@ -190,8 +309,10 @@ export default function GalleryPage() {
               title={`Memory ${selectedIndex + 1}`}
               date="22 de Agosto 2012"
               totalPhotos={photos.length}
-              onDelete={handleDeletePhoto}
-              onFavorite={handleFavoritePhoto}
+              isAdmin={isAdmin}
+              onDownload={handleDownloadPhoto}
+              onDelete={isAdmin ? handleDeletePhoto : undefined}
+              onFavorite={isAdmin ? handleFavoritePhoto : undefined}
             />
 
             {/* Mobile Bottom side: Horizontal Filmstrip */}
@@ -207,6 +328,7 @@ export default function GalleryPage() {
                     alt={`Thumbnail ${index + 1}`}
                     className={styles.mobileThumbImg}
                     loading="lazy"
+                    decoding="async"
                   />
                 </div>
               ))}

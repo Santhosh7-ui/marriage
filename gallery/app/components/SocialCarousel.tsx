@@ -40,7 +40,16 @@ export default function SocialCarousel() {
     }
   }, [photos.length]);
 
-  // Auto-scroll every 1 second
+  // Preload the next slide so auto-scroll transitions are instant
+  useEffect(() => {
+    if (photos.length <= 1) return;
+    const nextIdx = (currentIndex + 1) % photos.length;
+    const img = new window.Image();
+    img.decoding = 'async';
+    img.src = `/api/image?key=${encodeURIComponent(photos[nextIdx])}`;
+  }, [currentIndex, photos]);
+
+  // Auto-scroll every 3 seconds
   useEffect(() => {
     if (photos.length === 0 || isPaused) return;
     

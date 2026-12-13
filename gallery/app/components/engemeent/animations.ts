@@ -2,20 +2,44 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import SplitType from 'split-type';
 
-export function initAnimations() {
+export function initAnimations(): () => void {
+  const cleanups: Array<() => void> = [];
+
   /* ─── 3. CURSOR GLOW ──────────────────────────────────────────── */
   (function initCursor() {
     const glow = document.getElementById('cursorGlow');
     if (!glow) return;
-    let mx = window.innerWidth / 2, my = window.innerHeight / 2;
+    // Skip cursor glow on coarse-pointer (touch) devices
+    if (window.matchMedia && !window.matchMedia('(pointer: fine)').matches) {
+      glow.style.display = 'none';
+      return;
+    }
 
-    window.addEventListener('mousemove', (e) => {
+    let mx = window.innerWidth / 2;
+    let my = window.innerHeight / 2;
+    let dirty = false;
+
+    const onMouseMove = (e: MouseEvent) => {
       mx = e.clientX;
       my = e.clientY;
-    });
+      dirty = true;
+    };
 
-    gsap.ticker.add(() => {
-      gsap.set(glow, { x: mx, y: my });
+    const setX = gsap.quickSetter(glow, 'x', 'px');
+    const setY = gsap.quickSetter(glow, 'y', 'px');
+    const tick = () => {
+      if (!dirty) return;
+      dirty = false;
+      setX(mx);
+      setY(my);
+    };
+
+    window.addEventListener('mousemove', onMouseMove, { passive: true });
+    gsap.ticker.add(tick);
+
+    cleanups.push(() => {
+      window.removeEventListener('mousemove', onMouseMove);
+      gsap.ticker.remove(tick);
     });
   })();
 
@@ -276,93 +300,29 @@ export function initAnimations() {
   (function initParticleText() {
     const canvas = document.getElementById('particleCanvas') as HTMLCanvasElement;
     if (!canvas) return;
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const ctx = canvas.getContext('2d', { alpha: true });
     if (!ctx) return;
 
-    let particles: Particle[] = [];
-    const mouse = { x: -9999, y: -9999, radius: 100 };
-    let width: number, height: number;
-
     const colors = ['#50b79e', '#77d4c0', '#d4af37', '#e6c875', '#b39ddb', '#ffffff'];
+    const mouse = { x: -9999, y: -9999, radius: 100, radiusSq: 10000 };
+    let width = 0;
+    let height = 0;
+    let isPortraitMode = false;
 
-    class Particle {
+    interface Particle {
       baseX: number;
       baseY: number;
       x: number;
       y: number;
       size: number;
-      color: string;
+      colorIndex: number;
       vx: number;
       vy: number;
       friction: number;
       spring: number;
-      isPortrait: boolean;
-
-      constructor(x: number, y: number, isPortrait = false) {
-        this.baseX = x;
-        this.baseY = y;
-        this.isPortrait = isPortrait;
-        this.x = x + (Math.random() - 0.5) * 80;
-        this.y = y + (Math.random() - 0.5) * 80;
-        this.size = Math.random() * (isPortrait ? 2.5 : 1.5) + (isPortrait ? 1.2 : 0.6);
-        this.color = colors[Math.floor(Math.random() * colors.length)];
-        this.vx = 0;
-        this.vy = 0;
-        this.friction = 0.86 + Math.random() * 0.04;
-        this.spring = 0.06 + Math.random() * 0.04;
-      }
-
-      triggerEntry() {
-        gsap.to(this, {
-          x: this.baseX,
-          y: this.baseY,
-          duration: 1.5 + Math.random(),
-          ease: 'expo.out',
-        });
-      }
-
-      update() {
-        const dx = mouse.x - this.x;
-        const dy = mouse.y - this.y;
-        const distance = Math.sqrt(dx * dx + dy * dy);
-
-        if (distance < mouse.radius) {
-          const forceDirectionX = dx / distance;
-          const forceDirectionY = dy / distance;
-          const force = (mouse.radius - distance) / mouse.radius;
-          const directionX = forceDirectionX * force * -7;
-          const directionY = forceDirectionY * force * -7;
-
-          this.vx += directionX;
-          this.vy += directionY;
-        }
-
-        this.vx += (this.baseX - this.x) * this.spring;
-        this.vy += (this.baseY - this.y) * this.spring;
-        this.vx *= this.friction;
-        this.vy *= this.friction;
-        this.x += this.vx;
-        this.y += this.vy;
-      }
-
-      draw() {
-        if (!ctx) return;
-        ctx.fillStyle = this.color;
-        ctx.beginPath();
-        // Draw slightly smaller particles for a finer look
-        ctx.arc(this.x, this.y, this.size * 0.8, 0, Math.PI * 2);
-        ctx.fill();
-        
-        if (this.isPortrait) {
-          ctx.fillStyle = 'rgba(255, 255, 255, 0.7)';
-          ctx.beginPath();
-          ctx.arc(this.x, this.y, this.size * 0.3, 0, Math.PI * 2);
-          ctx.fill();
-        }
-      }
     }
 
-    class FallingParticle {
+    interface FallingParticle {
       x: number;
       y: number;
       size: number;
@@ -371,40 +331,19 @@ export function initAnimations() {
       vx: number;
       life: number;
       maxLife: number;
-
-      constructor(x: number, y: number, color: string) {
-        this.x = x;
-        this.y = y;
-        this.size = Math.random() * 2 + 0.5;
-        this.color = color;
-        this.vy = Math.random() * 1.5 + 0.5;
-        this.vx = (Math.random() - 0.5) * 1;
-        this.life = 0;
-        this.maxLife = Math.random() * 100 + 50;
-      }
-
-      update() {
-        this.y += this.vy;
-        this.x += Math.sin(this.life * 0.05) * 0.5 + this.vx;
-        this.life++;
-      }
-
-      draw() {
-        if (!ctx) return;
-        ctx.fillStyle = this.color;
-        ctx.globalAlpha = 1 - (this.life / this.maxLife);
-        ctx.beginPath();
-        ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.globalAlpha = 1.0;
-      }
     }
 
+    let particles: Particle[] = [];
+    // Pre-grouped buckets by color index to batch canvas draw calls
+    let colorBuckets: Particle[][] = colors.map(() => []);
     const fallingParticles: FallingParticle[] = [];
 
     function createText() {
       particles = [];
-      const dpr = window.devicePixelRatio || 1;
+      colorBuckets = colors.map(() => []);
+
+      // Cap DPR at 2 to prevent 9x pixel fill cost on 3x mobile displays
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
       width = window.innerWidth;
       height = window.innerHeight;
 
@@ -413,14 +352,13 @@ export function initAnimations() {
       canvas.style.width = `${width}px`;
       canvas.style.height = `${height}px`;
 
-      if (ctx) {
-        ctx.scale(dpr, dpr);
-      }
+      ctx!.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      const isPortrait = height > width;
-      mouse.radius = isPortrait ? 160 : 100;
+      isPortraitMode = height > width;
+      mouse.radius = isPortraitMode ? 140 : 100;
+      mouse.radiusSq = mouse.radius * mouse.radius;
 
-      const fontSize = isPortrait
+      const fontSize = isPortraitMode
         ? Math.min((width - 150) / 5.5, 160)
         : Math.min(width * 0.09, 110);
 
@@ -435,57 +373,137 @@ export function initAnimations() {
       offCtx.textAlign = 'center';
       offCtx.textBaseline = 'middle';
 
-      if (isPortrait) {
-        offCtx.fillText("Santhosh &", width / 2, height / 2 - fontSize * 1.2);
-        offCtx.fillText("💍", width / 2, height / 2);
-        offCtx.fillText("Ambika", width / 2, height / 2 + fontSize * 1.2);
+      if (isPortraitMode) {
+        offCtx.fillText('Santhosh &', width / 2, height / 2 - fontSize * 1.2);
+        offCtx.fillText('💍', width / 2, height / 2);
+        offCtx.fillText('Ambika', width / 2, height / 2 + fontSize * 1.2);
       } else {
-        offCtx.fillText("Santhosh 💍 Ambika", width / 2, height / 2);
+        offCtx.fillText('Santhosh 💍 Ambika', width / 2, height / 2);
       }
 
-      const textCoordinates = offCtx.getImageData(0, 0, width, height);
-      const data = textCoordinates.data;
-      // Use denser particles on mobile (step 1 or 2)
-      const step = isPortrait ? 1 : 2;
+      const data = offCtx.getImageData(0, 0, width, height).data;
+      // Adaptive step keeps particle count smooth (~1.5k-3k instead of 20k+)
+      const step = isPortraitMode ? 3 : 3;
 
       for (let y = 0; y < height; y += step) {
         for (let x = 0; x < width; x += step) {
-          const index = (y * width + x) * 4;
-          const alpha = data[index + 3];
+          const alpha = data[(y * width + x) * 4 + 3];
           if (alpha > 128) {
-            particles.push(new Particle(x, y, isPortrait));
+            const colorIndex = Math.floor(Math.random() * colors.length);
+            const p: Particle = {
+              baseX: x,
+              baseY: y,
+              x: x + (Math.random() - 0.5) * 140,
+              y: y + (Math.random() - 0.5) * 140,
+              size: Math.random() * (isPortraitMode ? 2.4 : 1.8) + (isPortraitMode ? 1.4 : 0.9),
+              colorIndex,
+              vx: 0,
+              vy: 0,
+              friction: 0.86 + Math.random() * 0.04,
+              spring: 0.055 + Math.random() * 0.035,
+            };
+            particles.push(p);
+            colorBuckets[colorIndex].push(p);
           }
         }
       }
     }
 
-    function triggerEntryAll() {
-      particles.forEach(p => p.triggerEntry());
+    let animationFrameId = 0;
+    let isVisible = true;
+    let isTabVisible = !document.hidden;
+    let disposed = false;
+
+    function startLoop() {
+      if (disposed || animationFrameId || !isVisible || !isTabVisible) return;
+      animationFrameId = requestAnimationFrame(animate);
     }
 
-    let animationFrameId: number;
-    function animate() {
-      if (!ctx) return;
-      ctx.clearRect(0, 0, width, height);
-      particles.forEach(p => {
-        p.update();
-        p.draw();
-      });
+    function stopLoop() {
+      if (animationFrameId) {
+        cancelAnimationFrame(animationFrameId);
+        animationFrameId = 0;
+      }
+    }
 
-      // Spawn falling bubbles randomly
-      if (Math.random() < 0.2 && particles.length > 0) {
+    function animate() {
+      animationFrameId = 0;
+      if (disposed || !isVisible || !isTabVisible || !ctx) return;
+
+      ctx.clearRect(0, 0, width, height);
+
+      const mx = mouse.x;
+      const my = mouse.y;
+      const mRad = mouse.radius;
+      const mRadSq = mouse.radiusSq;
+      const mouseActive = mx > -9000;
+
+      // Update physics in a tight loop without allocations
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        if (mouseActive) {
+          const dx = mx - p.x;
+          const dy = my - p.y;
+          const distSq = dx * dx + dy * dy;
+          if (distSq < mRadSq && distSq > 0.001) {
+            const distance = Math.sqrt(distSq);
+            const force = ((mRad - distance) / mRad) * -7;
+            p.vx += (dx / distance) * force;
+            p.vy += (dy / distance) * force;
+          }
+        }
+        p.vx = (p.vx + (p.baseX - p.x) * p.spring) * p.friction;
+        p.vy = (p.vy + (p.baseY - p.y) * p.spring) * p.friction;
+        p.x += p.vx;
+        p.y += p.vy;
+      }
+
+      // Batched draw: 1 fillStyle change per color instead of per particle
+      for (let c = 0; c < colors.length; c++) {
+        const bucket = colorBuckets[c];
+        if (bucket.length === 0) continue;
+        ctx.fillStyle = colors[c];
+        ctx.beginPath();
+        for (let i = 0; i < bucket.length; i++) {
+          const p = bucket[i];
+          const r = p.size * 0.85;
+          ctx.moveTo(p.x + r, p.y);
+          ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+        }
+        ctx.fill();
+      }
+
+      // Spawn falling bubbles randomly (capped)
+      if (fallingParticles.length < 40 && Math.random() < 0.2 && particles.length > 0) {
         const p = particles[Math.floor(Math.random() * particles.length)];
-        fallingParticles.push(new FallingParticle(p.x, p.y, p.color));
+        fallingParticles.push({
+          x: p.x,
+          y: p.y,
+          size: Math.random() * 2 + 0.5,
+          color: colors[p.colorIndex],
+          vy: Math.random() * 1.5 + 0.5,
+          vx: (Math.random() - 0.5) * 1,
+          life: 0,
+          maxLife: Math.random() * 100 + 50,
+        });
       }
 
       for (let i = fallingParticles.length - 1; i >= 0; i--) {
         const fp = fallingParticles[i];
-        fp.update();
-        fp.draw();
+        fp.y += fp.vy;
+        fp.x += Math.sin(fp.life * 0.05) * 0.5 + fp.vx;
+        fp.life++;
         if (fp.life >= fp.maxLife) {
           fallingParticles.splice(i, 1);
+          continue;
         }
+        ctx.globalAlpha = 1 - fp.life / fp.maxLife;
+        ctx.fillStyle = fp.color;
+        ctx.beginPath();
+        ctx.arc(fp.x, fp.y, fp.size, 0, Math.PI * 2);
+        ctx.fill();
       }
+      ctx.globalAlpha = 1.0;
 
       animationFrameId = requestAnimationFrame(animate);
     }
@@ -499,32 +517,67 @@ export function initAnimations() {
       mouse.y = clientY - rect.top;
     };
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    canvas.addEventListener('mousemove', trackMouse as any);
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    canvas.addEventListener('touchmove', trackMouse as any, { passive: true });
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    canvas.addEventListener('touchstart', trackMouse as any, { passive: true });
+    const resetMouse = () => {
+      mouse.x = -9999;
+      mouse.y = -9999;
+    };
 
-    const resetMouse = () => { mouse.x = -9999; mouse.y = -9999; };
+    canvas.addEventListener('mousemove', trackMouse as EventListener, { passive: true });
+    canvas.addEventListener('touchmove', trackMouse as EventListener, { passive: true });
+    canvas.addEventListener('touchstart', trackMouse as EventListener, { passive: true });
     canvas.addEventListener('mouseleave', resetMouse);
     canvas.addEventListener('touchend', resetMouse);
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    let resizeTimer: any;
-    window.addEventListener('resize', () => {
-      clearTimeout(resizeTimer);
+    let resizeTimer: ReturnType<typeof setTimeout> | undefined;
+    const onResize = () => {
+      if (resizeTimer) clearTimeout(resizeTimer);
       resizeTimer = setTimeout(createText, 200);
-    });
+    };
+    window.addEventListener('resize', onResize, { passive: true });
+
+    const onVisibilityChange = () => {
+      isTabVisible = !document.hidden;
+      if (isTabVisible) startLoop();
+      else stopLoop();
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    // Pause particle rendering completely when hero is scrolled out of viewport
+    let observer: IntersectionObserver | null = null;
+    if (typeof IntersectionObserver !== 'undefined') {
+      observer = new IntersectionObserver(
+        (entries) => {
+          isVisible = entries[0]?.isIntersecting ?? true;
+          if (isVisible) startLoop();
+          else stopLoop();
+        },
+        { threshold: 0.01 },
+      );
+      observer.observe(canvas);
+    }
 
     document.fonts.ready.then(() => {
+      if (disposed) return;
       createText();
-      animate();
-      setTimeout(triggerEntryAll, 500);
+      startLoop();
     });
 
-    // Clean up animation on unmount (optional but good practice)
-    return () => cancelAnimationFrame(animationFrameId);
+    cleanups.push(() => {
+      disposed = true;
+      stopLoop();
+      if (resizeTimer) clearTimeout(resizeTimer);
+      observer?.disconnect();
+      canvas.removeEventListener('mousemove', trackMouse as EventListener);
+      canvas.removeEventListener('touchmove', trackMouse as EventListener);
+      canvas.removeEventListener('touchstart', trackMouse as EventListener);
+      canvas.removeEventListener('mouseleave', resetMouse);
+      canvas.removeEventListener('touchend', resetMouse);
+      window.removeEventListener('resize', onResize);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    });
   })();
 
+  return () => {
+    for (const fn of cleanups) fn();
+  };
 }

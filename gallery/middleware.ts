@@ -1,12 +1,13 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
+import { SESSION_COOKIE_NAME, verifySessionToken } from '@/lib/auth';
 
-export function middleware(request: NextRequest) {
-  const authCookie = request.cookies.get('guest_auth');
-  const url = request.nextUrl.clone();
+export async function middleware(request: NextRequest) {
+  const token = request.cookies.get(SESSION_COOKIE_NAME)?.value;
+  const session = await verifySessionToken(token);
 
-  // If not authenticated and trying to access protected routes
-  if (!authCookie || authCookie.value !== 'true') {
+  if (!session) {
+    const url = request.nextUrl.clone();
     url.pathname = '/login';
     return NextResponse.redirect(url);
   }

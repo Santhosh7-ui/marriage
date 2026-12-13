@@ -39,6 +39,8 @@ const Page = React.forwardRef<HTMLDivElement, PageProps>((props, ref) => {
         src={props.image}
         alt={`Page ${props.number}`}
         className={styles.flipbookPageImg}
+        loading={props.number <= 4 ? 'eager' : 'lazy'}
+        decoding="async"
       />
     </div>
   );
@@ -156,6 +158,7 @@ function AlbumContent() {
                   alt={`Album Page ${i + 1}`}
                   className={styles.scrollPageImg}
                   loading="lazy"
+                  decoding="async"
                 />
               </div>
             ))}

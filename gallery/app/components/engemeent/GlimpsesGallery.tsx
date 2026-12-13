@@ -138,6 +138,7 @@ export default function GlimpsesGallery() {
                 alt={`Wedding Moment ${pageNum}`}
                 className={styles.photo}
                 loading="lazy"
+                decoding="async"
               />
 
               {/* Subtle vignette */}

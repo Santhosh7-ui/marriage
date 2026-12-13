@@ -7,11 +7,21 @@ interface CarouselViewProps {
   photos: string[];
   selectedIndex: number;
   onSelect: (index: number) => void;
+  isAdmin?: boolean;
+  onDownload?: (key: string) => void;
   onDelete?: (key: string) => void;
   onFavorite?: (key: string) => void;
 }
 
-export default function CarouselView({ photos, selectedIndex, onSelect, onDelete, onFavorite }: CarouselViewProps) {
+export default function CarouselView({
+  photos,
+  selectedIndex,
+  onSelect,
+  isAdmin = false,
+  onDownload,
+  onDelete,
+  onFavorite,
+}: CarouselViewProps) {
   return (
     <div
       className={styles.container}
@@ -77,11 +87,12 @@ export default function CarouselView({ photos, selectedIndex, onSelect, onDelete
               {!isCenter && <div className={styles.dimmer} />}
 
               <img
-                src={`/api/image?key=${encodeURIComponent(photoKey)}`}
+                src={`/api/image?key=${encodeURIComponent(photoKey)}${absOffset > 1 ? '&thumb=true' : ''}`}
                 alt={`Gallery photo ${index + 1}`}
                 className={styles.photo}
                 draggable={false}
-                loading={isCenter ? "eager" : "lazy"}
+                loading={absOffset <= 1 ? 'eager' : 'lazy'}
+                decoding="async"
               />
 
               {/* Optional: Number Badge */}
@@ -89,7 +100,83 @@ export default function CarouselView({ photos, selectedIndex, onSelect, onDelete
                 {index + 1} / {photos.length}
               </div>
 
-              {/* Action Buttons (Removed as requested) */}
+              {/* Action Buttons on center card: Download for Guests & Admin; Favorite + Delete for Admin */}
+              {isCenter && (
+                <div
+                  style={{
+                    position: 'absolute',
+                    top: '14px',
+                    right: '14px',
+                    display: 'flex',
+                    gap: '6px',
+                    zIndex: 25,
+                  }}
+                >
+                  {onDownload && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onDownload(photoKey);
+                      }}
+                      style={{
+                        padding: '6px 12px',
+                        borderRadius: '999px',
+                        background: 'rgba(12, 12, 16, 0.72)',
+                        backdropFilter: 'blur(8px)',
+                        border: '1px solid rgba(212, 175, 55, 0.45)',
+                        color: '#fff',
+                        fontSize: '0.78rem',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      ↓ Download
+                    </button>
+                  )}
+                  {isAdmin && onFavorite && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onFavorite(photoKey);
+                      }}
+                      style={{
+                        padding: '6px 10px',
+                        borderRadius: '999px',
+                        background: 'rgba(12, 12, 16, 0.72)',
+                        backdropFilter: 'blur(8px)',
+                        border: '1px solid rgba(212, 175, 55, 0.45)',
+                        color: '#fff',
+                        fontSize: '0.78rem',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      ♥
+                    </button>
+                  )}
+                  {isAdmin && onDelete && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onDelete(photoKey);
+                      }}
+                      style={{
+                        padding: '6px 10px',
+                        borderRadius: '999px',
+                        background: 'rgba(12, 12, 16, 0.72)',
+                        backdropFilter: 'blur(8px)',
+                        border: '1px solid rgba(255, 107, 107, 0.55)',
+                        color: '#ffb3b3',
+                        fontSize: '0.78rem',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Delete
+                    </button>
+                  )}
+                </div>
+              )}
 
               {/* Details Overlay (Only active card) */}
               {isCenter && (

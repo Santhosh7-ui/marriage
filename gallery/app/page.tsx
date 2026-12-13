@@ -1,5 +1,6 @@
 import CinematicIntro from '@/app/components/engemeent/CinematicIntro';
 import PhotoboothTransition from '@/app/components/gallery/PhotoboothTransition';
+import LaserEngraving from '@/app/components/engemeent/LaserEngraving';
 
 export default function Home() {
   return (
@@ -8,6 +9,11 @@ export default function Home() {
       <section style={{ position: 'relative', zIndex: 10 }}>
         <PhotoboothTransition />
       </section>
+
+      {/* ═══════════════════════════════════════════════
+           LASER ENGRAVING — names etched in titanium
+      ═══════════════════════════════════════════════ */}
+      <LaserEngraving />
       
       {/* ═══════════════════════════════════════════════
            FOOTER

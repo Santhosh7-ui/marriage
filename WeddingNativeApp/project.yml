@@ -1,0 +1,21 @@
+name: WeddingNativeApp
+options:
+  bundleIdPrefix: com.santhosh.wedding
+  deploymentTarget:
+    iOS: "17.0"
+    macOS: "14.0"
+
+targets:
+  WeddingNativeApp:
+    type: application
+    supportedDestinations: [iOS, macOS]
+    sources:
+      - path: Sources/WeddingNativeApp
+    settings:
+      base:
+        PRODUCT_NAME: "Santhosh & Ambika"
+        SWIFT_VERSION: "5.9"
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: "Santhosh & Ambika"
+        INFOPLIST_KEY_NSAppTransportSecurity_NSAllowsArbitraryLoads: YES
+        INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription: "Save wedding photos to your Photos library."
